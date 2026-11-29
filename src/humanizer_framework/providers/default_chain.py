@@ -10,7 +10,8 @@ from .opencode_api import http_compatible_provider, openai_api_provider
 _DEFAULT_OPENCODE_MODEL = "openai/gpt-6-luna"
 _DEFAULT_OPENAI_API_MODEL = "gpt-4.1-mini"
 _DEFAULT_DEEPSEEK_MODEL = "deepseek-flash"
-_DEFAULT_KIMI_MODEL = "kimi-k3"
+_DEFAULT_KIMI_MODEL = "kimi-k2.6"
+_DEFAULT_KIMI_FALLBACK_MODEL = "kimi-k3"
 
 
 def _enabled(name: str, default: bool = True) -> bool:
@@ -67,16 +68,23 @@ def default_provider() -> Provider:
         ]
     )
     if _enabled("HUMANIZER_KIMI_ENABLED"):
-        providers.append(
+        kimi_model = os.environ.get("HUMANIZER_KIMI_MODEL", _DEFAULT_KIMI_MODEL)
+        kimi_fallback_model = os.environ.get(
+            "HUMANIZER_KIMI_FALLBACK_MODEL", _DEFAULT_KIMI_FALLBACK_MODEL
+        )
+        kimi_base_url = os.environ.get("HUMANIZER_KIMI_BASE_URL", "https://api.moonshot.ai/v1")
+        kimi_providers = [
             http_compatible_provider(
                 provider_id="kimi",
                 provider_name="Moonshot AI",
-                model=os.environ.get("HUMANIZER_KIMI_MODEL", _DEFAULT_KIMI_MODEL),
-                base_url=os.environ.get("HUMANIZER_KIMI_BASE_URL", "https://api.moonshot.ai/v1"),
+                model=model,
+                base_url=kimi_base_url,
                 api_key_env="KIMI_API_KEY",
-                # Kimi K3 currently accepts only temperature=0.6. Disable
-                # reasoning so short reply-generation budgets yield text.
+                # Kimi models require temperature=0.6 here; disable reasoning
+                # so short reply-generation budgets yield text.
                 extra_payload={"temperature": 0.6, "thinking": {"type": "disabled"}},
             )
-        )
+            for model in dict.fromkeys((kimi_model, kimi_fallback_model))
+        ]
+        providers.append(HarnessProvider(kimi_providers))
     return HarnessProvider(providers)
