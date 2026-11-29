@@ -138,6 +138,8 @@ def test_activity_does_not_return_unapproved_telemetry_fields(monkeypatch, tmp_p
                 "generated_text": "secret output",
                 "lead": "@private",
                 "provider": "mock",
+                "provider_errors": ["zai-http (ProviderExecutionError)"],
+                "error_type": "ProviderExecutionError",
                 "elapsed_ms": 12,
             }
         )
@@ -152,6 +154,7 @@ def test_activity_does_not_return_unapproved_telemetry_fields(monkeypatch, tmp_p
     assert response.status_code == 200
     payload = response.json()
     assert payload["items"][0]["provider"] == "mock"
+    assert payload["items"][0]["provider_errors"] == ["zai-http (ProviderExecutionError)"]
     assert "prompt" not in payload["items"][0]
     assert "generated_text" not in payload["items"][0]
     assert "lead" not in payload["items"][0]

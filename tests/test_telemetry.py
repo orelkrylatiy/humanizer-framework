@@ -69,7 +69,11 @@ def test_telemetry_never_logs_provider_error_or_exception_secrets(monkeypatch, t
 
     class Broken:
         name = "harness"
-        last_errors = ["zai-http: Authorization Bearer super-secret-api-key"]
+        last_errors = [
+            "zai-http (ProviderExecutionError)",
+            "opencode-cli (OpenCodeProviderError)",
+            "debug: Authorization Bearer super-secret-api-key",
+        ]
         last_usage = {"total_tokens": 10, "debug": "Bearer secret"}
 
     write_generation_event(
@@ -90,5 +94,10 @@ def test_telemetry_never_logs_provider_error_or_exception_secrets(monkeypatch, t
     assert "private text" not in raw
     assert "Bearer secret" not in raw
     assert data["error"] == "details_redacted"
-    assert data["provider_error_count"] == 1
+    assert data["provider_error_count"] == 3
+    assert data["provider_errors"] == [
+        "zai-http (ProviderExecutionError)",
+        "opencode-cli (OpenCodeProviderError)",
+    ]
+    assert data["schema_version"] == 4
     assert data["usage"] == {"total_tokens": 10}

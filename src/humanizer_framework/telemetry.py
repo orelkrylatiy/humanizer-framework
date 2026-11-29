@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import threading
 from datetime import UTC, datetime
 from pathlib import Path
@@ -9,6 +10,7 @@ from typing import Any
 
 
 _WRITE_LOCK = threading.Lock()
+_SAFE_PROVIDER_FAILURE = re.compile(r"([A-Za-z0-9_.-]{1,80}) \(([A-Za-z0-9_]{1,80})\)\Z")
 
 
 def _enabled() -> bool:
@@ -98,6 +100,16 @@ def provider_snapshot(provider: Any) -> dict[str, Any]:
         }
     if errors:
         result["provider_error_count"] = int(errors)
+    failures = snapshot.get("provider_errors")
+    if failures is None:
+        failures = getattr(provider, "last_errors", None)
+    if isinstance(failures, (list, tuple)):
+        safe_failures = []
+        for failure in failures[:10]:
+            if isinstance(failure, str) and (match := _SAFE_PROVIDER_FAILURE.fullmatch(failure)):
+                safe_failures.append(f"{match.group(1)} ({match.group(2)})")
+        if safe_failures:
+            result["provider_errors"] = safe_failures
     return result
 
 
@@ -120,7 +132,7 @@ def write_generation_event(
     if path is None:
         return
     event: dict[str, Any] = {
-        "schema_version": 3,
+        "schema_version": 4,
         "event": "generation",
         "timestamp": started_at.isoformat(),
         "project": os.environ.get("HUMANIZER_PROJECT") or Path.cwd().name,

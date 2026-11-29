@@ -223,6 +223,7 @@ def _read_activity(limit: int) -> dict[str, Any]:
         "model",
         "usage_totals",
         "provider_error_count",
+        "provider_errors",
         "issues",
         "error_type",
         "error",
@@ -252,6 +253,10 @@ def _read_activity(limit: int) -> dict[str, Any]:
             ]
         if isinstance(item.get("issues"), list):
             item["issues"] = [str(value)[:80] for value in item["issues"][:20]]
+        if isinstance(item.get("provider_errors"), list):
+            item["provider_errors"] = [
+                str(value)[:180] for value in item["provider_errors"][:10]
+            ]
         items.append(item)
     items.reverse()
     return {"enabled": True, "items": items, "summary": _activity_summary(items)}

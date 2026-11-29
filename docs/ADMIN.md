@@ -57,7 +57,7 @@ The deterministic planner and hard validators remain authoritative. For example,
 
 ## Activity and privacy
 
-The Activity view reads the existing JSONL telemetry file. It shows only allowlisted technical fields: timestamp, consumer project, status, elapsed time, mode, channel, provider/model, numeric token usage and validation issue codes. It does not show prompt text, source text, generated text, identifiers or raw provider exceptions.
+The Activity view reads the existing JSONL telemetry file. It shows only allowlisted technical fields: timestamp, consumer project, status, elapsed time, mode, channel, provider/model, numeric token usage, validation issue codes, and sanitized provider failure classifications (provider name plus exception class). It does not show prompt text, source text, generated text, identifiers or raw provider exceptions.
 
 The UI does not persist prompts or generated output. The model provider receives the prompt and supplied context as part of normal generation. JSONL generation events include numeric token usage when the provider reports it. For multi-call generations, `usage_calls` records each provider/model result and `usage_totals` sums usage by provider and model. No estimate is substituted when the provider omits usage. To disable telemetry:
 
