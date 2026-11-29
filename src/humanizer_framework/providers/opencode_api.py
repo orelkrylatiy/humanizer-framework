@@ -3,6 +3,7 @@ from __future__ import annotations
 from pathlib import Path
 
 from .cli import OpenCodeCLIProvider
+from .openai_compatible_http import OpenAICompatibleHTTPProvider
 
 
 def openai_api_provider(
@@ -78,4 +79,23 @@ def zai_api_provider(
                 }
             }
         },
+    )
+
+
+def http_compatible_provider(
+    *,
+    provider_id: str,
+    provider_name: str,
+    model: str,
+    base_url: str,
+    api_key_env: str,
+    extra_payload: dict[str, object] | None = None,
+) -> OpenAICompatibleHTTPProvider:
+    """Create a direct HTTP provider for an OpenAI-compatible API."""
+    return OpenAICompatibleHTTPProvider(
+        name=provider_name,
+        model=model,
+        base_url=base_url,
+        api_key_env=api_key_env,
+        extra_payload=extra_payload or {},
     )
