@@ -69,7 +69,7 @@ def test_default_provider_chain_order():
     # GLM-first chain (решение Макса 28.10.2026): Z.AI first, OpenCode fallback.
     assert legs == [
         ("ZaiAnthropicProvider", "glm-5.3-flash"),
-        ("OpenCodeCLIProvider", "openai/gpt-5.6-luna-fast"),
+        ("OpenCodeCLIProvider", "openai/gpt-6-luna"),
         ("OpenCodeCLIProvider", "openai-api/gpt-4.1-mini"),
     ]
 

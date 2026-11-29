@@ -8,7 +8,7 @@ from .harness import HarnessProvider
 from .opencode_api import openai_api_provider
 from .zai_http import ZaiAnthropicProvider
 
-_DEFAULT_OPENCODE_MODEL = "openai/gpt-5.6-luna-fast"
+_DEFAULT_OPENCODE_MODEL = "openai/gpt-6-luna"
 _DEFAULT_OPENAI_API_MODEL = "gpt-4.1-mini"
 
 
