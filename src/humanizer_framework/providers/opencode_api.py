@@ -12,6 +12,7 @@ def openai_api_provider(
     credential_source_file: str | Path | None = None,
     credential_source_json_path: str | None = None,
     timeout_seconds: int = 120,
+    strip_proxy_environment: bool = True,
 ) -> OpenCodeCLIProvider:
     """Create an isolated OpenCode backend for the OpenAI API."""
 
@@ -21,6 +22,7 @@ def openai_api_provider(
     return OpenCodeCLIProvider(
         model=f"openai-api/{model}",
         timeout_seconds=timeout_seconds,
+        strip_proxy_environment=strip_proxy_environment,
         credential_source_env=credential_source_env,
         credential_source_file=credential_source_file,
         credential_source_json_path=credential_source_json_path,
@@ -48,6 +50,7 @@ def zai_api_provider(
     credential_source_file: str | Path | None = None,
     credential_source_json_path: str | None = None,
     timeout_seconds: int = 120,
+    strip_proxy_environment: bool = True,
 ) -> OpenCodeCLIProvider:
     """Create an isolated OpenCode backend for the Z.AI Coding API."""
 
@@ -57,6 +60,7 @@ def zai_api_provider(
     return OpenCodeCLIProvider(
         model=f"zai-coding/{model}",
         timeout_seconds=timeout_seconds,
+        strip_proxy_environment=strip_proxy_environment,
         credential_source_env=credential_source_env,
         credential_source_file=credential_source_file,
         credential_source_json_path=credential_source_json_path,

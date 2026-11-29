@@ -199,6 +199,14 @@ class OpenCodeCLIProvider:
                 check=False,
             )
         if completed.returncode != 0:
+            # The JSONL stream often names the real cause, e.g. provider.auth
+            # versus provider.chatgpt-limit. Prefer it over the bare exit code.
+            try:
+                _parse_opencode_jsonl(completed.stdout)
+            except OpenCodeProviderError:
+                raise
+            except ProviderExecutionError:
+                pass
             raise ProviderExecutionError(f"OpenCode CLI завершился с кодом {completed.returncode}")
         output = _parse_opencode_jsonl(completed.stdout)
         self.last_usage = _extract_opencode_usage(completed.stdout)
@@ -242,6 +250,15 @@ def _replace_executable(command: list[str]) -> list[str]:
     return [_resolve_executable(command[0]), *command[1:]]
 
 
+class OpenCodeProviderError(ProviderExecutionError):
+    """Provider-level failure reported by the OpenCode process itself.
+
+    The exception message carries only the structured error type from the
+    OpenCode stream, for example ``provider.auth`` or ``provider.chatgpt-limit``.
+    Free-form provider response text stays out of exceptions on purpose.
+    """
+
+
 def _parse_opencode_jsonl(output: str) -> str:
     chunks: list[str] = []
     provider_error: str | None = None
@@ -260,11 +277,13 @@ def _parse_opencode_jsonl(output: str) -> str:
         if event.get("type") == "error":
             error = event.get("error", {})
             if isinstance(error, dict):
-                message = error.get("message")
-                if isinstance(message, str) and message:
-                    provider_error = message[-1000:]
+                kind = error.get("type")
+                if isinstance(kind, str) and kind:
+                    provider_error = kind
+                elif error.get("message"):
+                    provider_error = "unknown"
     if provider_error:
-        raise ProviderExecutionError("OpenCode provider reported an error")
+        raise OpenCodeProviderError(f"OpenCode provider reported an error ({provider_error})")
     return "".join(chunks).strip()
 
 

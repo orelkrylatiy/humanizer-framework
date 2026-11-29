@@ -80,6 +80,18 @@ def test_default_provider_opencode_model_override(monkeypatch):
     assert chain.providers[1].model == "openai/gpt-6-mini"
 
 
+def test_default_provider_opencode_proxy_toggle(monkeypatch):
+    monkeypatch.delenv("HUMANIZER_OPENCODE_PROXY", raising=False)
+    chain = default_provider()
+    assert chain.providers[1].strip_proxy_environment is True
+    assert chain.providers[2].strip_proxy_environment is True
+
+    monkeypatch.setenv("HUMANIZER_OPENCODE_PROXY", "keep")
+    chain = default_provider()
+    assert chain.providers[1].strip_proxy_environment is False
+    assert chain.providers[2].strip_proxy_environment is False
+
+
 def test_claude_cli_command_build():
     provider = ClaudeCodeCLIProvider(model="sonnet")
     assert provider.command == ["claude", "-p", "--output-format", "text", "--model", "sonnet"]

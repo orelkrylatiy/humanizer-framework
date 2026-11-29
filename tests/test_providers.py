@@ -183,6 +183,15 @@ def test_explicit_openai_and_zai_api_factories():
     assert zai_api_provider().credential_source_env == "ZAI_API_KEY"
 
 
+def test_api_factories_forward_proxy_retention():
+    gpt = openai_api_provider(strip_proxy_environment=False)
+    glm = zai_api_provider(strip_proxy_environment=False)
+    assert gpt.strip_proxy_environment is False
+    assert glm.strip_proxy_environment is False
+    assert openai_api_provider().strip_proxy_environment is True
+    assert zai_api_provider().strip_proxy_environment is True
+
+
 def test_provider_pool_round_robins_and_harness_falls_back():
     class Stub:
         def __init__(self, name, result=None):
@@ -258,6 +267,9 @@ def test_zai_http_factory_and_defaults():
 def test_zai_http_resolves_key_from_env_chain_without_exposing_it(monkeypatch):
     from humanizer_framework.providers import ZaiAnthropicProvider
 
+    # Do not let the repository's local .env turn this missing-key case into
+    # a successful lookup. The provider loads that file when resolving keys.
+    monkeypatch.setenv("HUMANIZER_ENV_FILE", "/tmp/humanizer-test-no-env")
     monkeypatch.delenv("ANTHROPIC_AUTH_TOKEN", raising=False)
     monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
     monkeypatch.delenv("ZAI_API_KEY", raising=False)
@@ -418,3 +430,49 @@ def test_opencode_error_event_fails_even_after_partial_text():
     with pytest.raises(ProviderExecutionError) as exc:
         _parse_opencode_jsonl(output)
     assert "hidden-key" not in str(exc.value)
+
+
+def test_opencode_nonzero_exit_surfaces_provider_error_type():
+    from humanizer_framework.errors import ProviderExecutionError
+    from humanizer_framework.providers.cli import OpenCodeProviderError
+
+    completed = subprocess.CompletedProcess(
+        args=[],
+        returncode=1,
+        stdout="\n".join(
+            [
+                '{"type":"text","part":{"type":"text","text":"Начало"}}',
+                '{"type":"error","error":{"type":"provider.chatgpt-limit","message":"limit reached"}}',
+            ]
+        ),
+        stderr="",
+    )
+    provider = OpenCodeCLIProvider(model="openai/gpt-5.6-luna-fast")
+    with (
+        patch("humanizer_framework.providers.cli._resolve_executable", return_value="opencode"),
+        patch("humanizer_framework.providers.cli._run_command", return_value=completed) as run,
+        pytest.raises(OpenCodeProviderError) as exc,
+    ):
+        provider.generate([{"role": "user", "content": "Ответь"}])
+    assert isinstance(exc.value, ProviderExecutionError)
+    assert "provider.chatgpt-limit" in str(exc.value)
+    assert "limit reached" not in str(exc.value)
+    assert run.call_args.kwargs["env"].get("HTTPS_PROXY") is None
+
+
+def test_opencode_nonzero_exit_without_error_event_keeps_exit_code_message():
+    from humanizer_framework.errors import ProviderExecutionError
+
+    completed = subprocess.CompletedProcess(
+        args=[],
+        returncode=3,
+        stdout='{"type":"text","part":{"type":"text","text":"частичный"}}',
+        stderr="",
+    )
+    provider = OpenCodeCLIProvider(model="openai/gpt-5.6-luna-fast")
+    with (
+        patch("humanizer_framework.providers.cli._resolve_executable", return_value="opencode"),
+        patch("humanizer_framework.providers.cli._run_command", return_value=completed),
+        pytest.raises(ProviderExecutionError, match="кодом 3"),
+    ):
+        provider.generate([{"role": "user", "content": "Ответь"}])
