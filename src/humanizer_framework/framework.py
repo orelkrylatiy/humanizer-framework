@@ -179,12 +179,10 @@ class CommunicationFramework:
                     temperature=temperature,
                     max_tokens=max_tokens,
                 )
-                snapshot = provider_snapshot(self.provider)
-                self._call_state.usage_calls.append(snapshot)
-                self._call_state.provider_calls.append(snapshot)
+                self._record_provider_call("success")
                 return output
             except Exception as exc:
-                self._call_state.provider_calls.append(provider_snapshot(self.provider))
+                self._record_provider_call("error")
                 last_error = exc
                 if attempt + 1 < self.provider_attempts and self.retry_delay_seconds:
                     time.sleep(self.retry_delay_seconds)
@@ -196,6 +194,16 @@ class CommunicationFramework:
             f"Провайдер {provider_name!r} не ответил после "
             f"{self.provider_attempts} попыток ({error_type})."
         ) from last_error
+
+
+    def _record_provider_call(self, status: str) -> None:
+        snapshot = provider_snapshot(self.provider)
+        self._call_state.provider_calls.append(snapshot)
+        details = snapshot.get("provider_attempt_details")
+        if details:
+            self._call_state.usage_calls.extend(details)
+        else:
+            self._call_state.usage_calls.append({**snapshot, "status": status})
 
 
 def _issue_score(issues: list[ValidationIssue]) -> tuple[int, int]:

@@ -23,7 +23,7 @@ from .framework import CommunicationFramework
 from .models import CommunicationRequest, Message, MessageType, VoiceProfile
 from .policies import PolicyRegistry
 from .providers import MockProvider, default_provider
-from .telemetry import provider_snapshot, telemetry_path
+from .telemetry import provider_snapshot, safe_usage, telemetry_path
 
 
 _STATIC_DIR = Path(__file__).with_name("admin_static")
@@ -268,6 +268,7 @@ def _read_activity(limit: int) -> dict[str, Any]:
                     "model": str(entry.get("model") or "")[:120],
                     "elapsed_ms": entry["elapsed_ms"],
                     "status": entry["status"],
+                    "usage": safe_usage(entry.get("usage")),
                 }
                 for entry in item["provider_attempt_details"][:40]
                 if isinstance(entry, dict)

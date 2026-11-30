@@ -78,3 +78,15 @@ The telemetry path can be changed with HUMANIZER_TELEMETRY_PATH. HUMANIZER_PROJE
 - A 422 response means the generated text failed a hard framework validator. The rejected text and issue codes are shown for inspection; it is not marked as valid.
 - A 502 response means the configured provider chain could not produce a response.
 - If the UI cannot load static files, reinstall the package so admin_static package data is included.
+
+
+### Usage accounting
+
+Generation JSONL events now include numeric usage for every attempted HTTP leg,
+including incomplete responses and repair calls, when the provider supplies it.
+`usage_calls` identifies individual attempts and `usage_totals` aggregates by
+provider/model. Missing usage is unknown, not zero; reasoning and cache counters
+are subsets of other token counters and must not be added to them again.
+Cost is shown only when supplied by the provider; reconcile with provider billing.
+Raw provider.generate() calls outside CommunicationFramework do not emit
+generation events. Historical events cannot recover missing usage.

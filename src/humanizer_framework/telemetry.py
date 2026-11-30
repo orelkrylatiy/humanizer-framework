@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import math
 import os
 import re
 import threading
@@ -66,6 +67,48 @@ def _request_fields(request: Any) -> dict[str, Any]:
     return fields
 
 
+_USAGE_FIELDS = {
+    "input_tokens",
+    "output_tokens",
+    "prompt_tokens",
+    "completion_tokens",
+    "total_tokens",
+    "reasoning_tokens",
+    "cached_tokens",
+    "cache_read_input_tokens",
+    "cache_creation_input_tokens",
+    "prompt_cache_hit_tokens",
+    "prompt_cache_miss_tokens",
+    "cost",
+    "cost_usd",
+}
+
+
+def safe_usage(usage: Any) -> dict[str, int | float]:
+    """Only allow named numeric counters; never retain raw provider metadata."""
+    if not isinstance(usage, dict):
+        return {}
+    result = {
+        key: value
+        for key, value in usage.items()
+        if key in _USAGE_FIELDS
+        and isinstance(value, (int, float))
+        and not isinstance(value, bool)
+        and (not isinstance(value, float) or math.isfinite(value))
+        and value >= 0
+    }
+    for group, key in (
+        ("completion_tokens_details", "reasoning_tokens"),
+        ("prompt_tokens_details", "cached_tokens"),
+        ("output_tokens_details", "reasoning_tokens"),
+        ("input_tokens_details", "cached_tokens"),
+    ):
+        nested = usage.get(group)
+        if isinstance(nested, dict) and key not in result:
+            result.update(safe_usage({key: nested.get(key)}))
+    return result
+
+
 def provider_snapshot(provider: Any) -> dict[str, Any]:
     snapshot_method = getattr(provider, "generation_snapshot", None)
     snapshot = snapshot_method() if callable(snapshot_method) else {}
@@ -93,11 +136,7 @@ def provider_snapshot(provider: Any) -> dict[str, Any]:
         result["model"] = str(model)[:120]
     # Только числовые показатели. Не переносим произвольную строку от API.
     if isinstance(usage, dict):
-        result["usage"] = {
-            str(key)[:50]: value
-            for key, value in usage.items()
-            if isinstance(value, (int, float)) and not isinstance(value, bool)
-        }
+        result["usage"] = safe_usage(usage)
     if errors:
         result["provider_error_count"] = int(errors)
     failures = snapshot.get("provider_errors")
@@ -118,6 +157,7 @@ def provider_snapshot(provider: Any) -> dict[str, Any]:
                 "model": str(item.get("model") or "")[:120],
                 "elapsed_ms": item["elapsed_ms"],
                 "status": item["status"],
+                "usage": safe_usage(item.get("usage")),
                 **(
                     {"error": item["error"]}
                     if isinstance(item.get("error"), str)
@@ -192,17 +232,14 @@ def write_generation_event(
             provider_name = str(call.get("provider", "unknown"))[:120]
             model_name = str(call.get("model", "unknown"))[:120]
             usage = call.get("usage")
-            numeric_usage = (
-                {
-                    str(key)[:50]: value
-                    for key, value in usage.items()
-                    if isinstance(value, (int, float)) and not isinstance(value, bool)
-                }
-                if isinstance(usage, dict)
-                else {}
-            )
+            numeric_usage = safe_usage(usage)
             safe_calls.append(
-                {"provider": provider_name, "model": model_name, "usage": numeric_usage}
+                {
+                    "provider": provider_name,
+                    "model": model_name,
+                    "usage": numeric_usage,
+                    "status": call.get("status", "success"),
+                }
             )
             bucket = totals.setdefault((provider_name, model_name), {})
             for key, value in numeric_usage.items():

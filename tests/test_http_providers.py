@@ -204,3 +204,36 @@ def test_invalid_config_is_rejected(monkeypatch, key, value):
     monkeypatch.setenv(key, value)
     with pytest.raises(ValueError, match=key):
         _chain(monkeypatch)
+
+
+def test_failed_leg_keeps_billed_usage(monkeypatch, tmp_path):
+    from humanizer_framework import CommunicationFramework
+    from humanizer_framework.models import CommunicationRequest
+
+    path = tmp_path / "events.jsonl"
+    monkeypatch.setenv("HUMANIZER_TELEMETRY_PATH", str(path))
+    chain = _chain(monkeypatch)
+    chain.providers = [chain.providers[0], chain.providers[2]]
+    partial = Response(finish_reason="length")
+    partial.payload["usage"] = {
+        "prompt_tokens": 20,
+        "completion_tokens": 10,
+        "completion_tokens_details": {"reasoning_tokens": 7, "secret": "private"},
+    }
+    success = Response(content="Привет. Помогу разобраться с задачей.")
+    success.payload["usage"] = {"prompt_tokens": 30, "completion_tokens": 5}
+
+    def respond(request, timeout):
+        return partial if "deepseek" in request.full_url else success
+
+    with patch("urllib.request.urlopen", side_effect=respond):
+        CommunicationFramework(provider=chain, provider_attempts=1).generate(
+            CommunicationRequest(channel="telegram", domain="generic", message_type="chat_reply")
+        )
+    event = json.loads(path.read_text())
+    totals = {item["provider"]: item for item in event["usage_totals"]}
+    assert totals["deepseek-http"]["reasoning_tokens"] == 7 * event["calls"]
+    assert totals["openai-http"]["completion_tokens"] == 5 * event["calls"]
+    assert event["usage_calls"][0]["status"] == "error"
+    assert event["usage_calls"][1]["status"] == "success"
+    assert "private" not in path.read_text()

@@ -105,6 +105,7 @@ def _attempt(provider: Provider, started: float, error: str | None = None) -> di
         "elapsed_ms": round((time.monotonic() - started) * 1000),
         "status": "error" if error else "success",
         **({"error": error} if error else {}),
+        "usage": getattr(provider, "last_usage", None),
     }
 
 
