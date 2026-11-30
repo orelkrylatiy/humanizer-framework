@@ -195,7 +195,6 @@ class CommunicationFramework:
             f"{self.provider_attempts} попыток ({error_type})."
         ) from last_error
 
-
     def _record_provider_call(self, status: str) -> None:
         snapshot = provider_snapshot(self.provider)
         self._call_state.provider_calls.append(snapshot)
