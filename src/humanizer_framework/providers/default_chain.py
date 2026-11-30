@@ -35,7 +35,9 @@ def default_provider() -> HarnessProvider:
             OpenAICompatibleHTTPProvider(
                 name="deepseek-http",
                 model=os.environ.get("HUMANIZER_DEEPSEEK_MODEL", "deepseek-flash"),
-                base_url=os.environ.get("HUMANIZER_DEEPSEEK_BASE_URL", "https://api.deepseek.com/v1"),
+                base_url=os.environ.get(
+                    "HUMANIZER_DEEPSEEK_BASE_URL", "https://api.deepseek.com/v1"
+                ),
                 api_key_env="DEEPSEEK_API_KEY",
                 timeout_seconds=_timeout("HUMANIZER_DEEPSEEK_TIMEOUT", 15),
                 send_temperature=False,

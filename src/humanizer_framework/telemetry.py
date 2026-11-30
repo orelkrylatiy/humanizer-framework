@@ -171,16 +171,12 @@ def write_generation_event(
     }
     if provider_calls:
         details = [
-            item
-            for call in provider_calls
-            for item in call.get("provider_attempt_details", [])
+            item for call in provider_calls for item in call.get("provider_attempt_details", [])
         ]
         if details:
             event["provider_attempt_details"] = details[:40]
         failures = [
-            failure
-            for call in provider_calls
-            for failure in call.get("provider_errors", [])
+            failure for call in provider_calls for failure in call.get("provider_errors", [])
         ]
         count = sum(call.get("provider_error_count", 0) for call in provider_calls)
         if count:
