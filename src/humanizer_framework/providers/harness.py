@@ -1,10 +1,11 @@
 from __future__ import annotations
 
 import threading
+import time
 from collections.abc import Sequence
 from typing import Any
 
-from ..errors import ProviderExecutionError
+from ..errors import HTTPProviderError, ProviderExecutionError
 from .base import Provider
 from .cli import OpenCodeCLIProvider
 
@@ -12,7 +13,10 @@ from .cli import OpenCodeCLIProvider
 def _safe_failure(provider: Provider, exc: Exception) -> str:
     # Не включаем произвольный текст исключения: там могут быть ключи и данные.
     name = getattr(provider, "name", type(provider).__name__)
-    return f"{name} ({type(exc).__name__})"
+    category = (
+        f"HTTP_{exc.status_code}" if isinstance(exc, HTTPProviderError) else type(exc).__name__
+    )
+    return f"{name} ({category})"
 
 
 def _diagnostics(provider: Provider, errors: list[str]) -> dict[str, Any]:
@@ -27,6 +31,7 @@ def _diagnostics(provider: Provider, errors: list[str]) -> dict[str, Any]:
         if snapshot.get("usage") is not None
         else getattr(provider, "last_usage", None),
         "provider_error_count": len(errors) + int(snapshot.get("provider_error_count", 0)),
+        "provider_errors": [*errors, *snapshot.get("provider_errors", [])],
     }
 
 
@@ -88,8 +93,19 @@ class ProviderPool:
             self._local.snapshot = {
                 "provider": self.name,
                 "provider_error_count": len(errors),
+                "provider_errors": errors,
             }
             raise ProviderExecutionError("Ни один провайдер пула не ответил: " + ", ".join(errors))
+
+
+def _attempt(provider: Provider, started: float, error: str | None = None) -> dict[str, Any]:
+    return {
+        "provider": getattr(provider, "name", type(provider).__name__),
+        "model": getattr(provider, "model", None),
+        "elapsed_ms": round((time.monotonic() - started) * 1000),
+        "status": "error" if error else "success",
+        **({"error": error} if error else {}),
+    }
 
 
 class HarnessProvider:
@@ -163,12 +179,16 @@ class HarnessProvider:
             errors: list[str] = []
             self.last_errors = []
             self._local.snapshot = {}
+            details: list[dict[str, Any]] = []
             for provider in self.providers:
+                started = time.monotonic()
                 try:
                     result = provider.generate(
                         messages, temperature=temperature, max_tokens=max_tokens
                     )
                     snapshot = _diagnostics(provider, errors)
+                    details.append(_attempt(provider, started))
+                    snapshot["provider_attempt_details"] = details
                     self._local.snapshot = snapshot
                     self.last_errors = errors
                     self.last_provider = provider
@@ -177,11 +197,19 @@ class HarnessProvider:
                     self.last_usage = snapshot["usage"]
                     return result
                 except Exception as exc:
-                    errors.append(_safe_failure(provider, exc))
+                    failure = _safe_failure(provider, exc)
+                    errors.append(failure)
+                    details.append(_attempt(provider, started, failure))
             self.last_errors = errors
+            self.last_provider = None
+            self.last_provider_name = None
+            self.last_model = None
+            self.last_usage = None
             self._local.snapshot = {
                 "provider": self.name,
                 "provider_error_count": len(errors),
+                "provider_errors": errors,
+                "provider_attempt_details": details,
             }
             raise ProviderExecutionError(
                 "Не удалось получить ответ от резервных провайдеров: " + ", ".join(errors)

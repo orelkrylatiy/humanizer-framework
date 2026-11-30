@@ -13,6 +13,14 @@ class ProviderExecutionError(GenerationError):
     """A configured provider could not produce a usable response."""
 
 
+class HTTPProviderError(ProviderExecutionError):
+    """Sanitized HTTP status, without response body or credentials."""
+
+    def __init__(self, provider: str, status_code: int) -> None:
+        self.status_code = status_code
+        super().__init__(f"{provider} request failed (HTTP {status_code})")
+
+
 class GenerationValidationError(GenerationError):
     """Generation and repair completed without a safe outgoing message."""
 

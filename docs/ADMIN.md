@@ -14,11 +14,15 @@ The admin extra installs FastAPI and Uvicorn. The core library remains dependenc
 
 The admin uses the same default provider chain as CommunicationFramework():
 
-1. Z.AI / GLM using ZAI_API_KEY (or the supported Anthropic-compatible key variables);
-2. OpenCode CLI using its local authentication and HUMANIZER_OPENCODE_MODEL;
-3. OpenCode CLI configured as an isolated OpenAI API backend using OPENAI_API_KEY and HUMANIZER_OPENAI_API_MODEL.
+1. DeepSeek Flash via HTTP, DEEPSEEK_API_KEY, 15 seconds;
+2. Z.AI / GLM via HTTP, ZAI_API_KEY (or the legacy key aliases), 25 seconds;
+3. OpenAI API via HTTP, OPENAI_API_KEY, 20 seconds;
+4. Kimi K3 via HTTP, KIMI_API_KEY, 45 seconds.
 
-Set credentials in the environment or in the .env file used by Humanizer Framework. The UI only reports whether a credential is present; it never returns its value.
+Each leg has its own enable flag, model, base URL and timeout in
+.env.example. No OpenCode installation or subscription is required.
+
+Set credentials in the environment or in the .env file used by Humanizer Framework. The UI reports the active HTTP legs, their timeouts and whether a credential is present; it never returns its value or claims live API availability.
 
 ## Run
 
@@ -57,7 +61,7 @@ The deterministic planner and hard validators remain authoritative. For example,
 
 ## Activity and privacy
 
-The Activity view reads the existing JSONL telemetry file. It shows only allowlisted technical fields: timestamp, consumer project, status, elapsed time, mode, channel, provider/model, numeric token usage, validation issue codes, and sanitized provider failure classifications (provider name plus exception class). It does not show prompt text, source text, generated text, identifiers or raw provider exceptions.
+The Activity view reads the existing JSONL telemetry file. It shows only allowlisted technical fields: timestamp, consumer project, status, elapsed time, mode, channel, provider/model, numeric token usage, validation issue codes, and sanitized provider failure classifications (provider ID plus exception class or HTTP status). Per-leg timings and results are shown in the Activity view. It does not show prompt text, source text, generated text, identifiers or raw provider exceptions.
 
 The UI does not persist prompts or generated output. The model provider receives the prompt and supplied context as part of normal generation. JSONL generation events include numeric token usage when the provider reports it. For multi-call generations, `usage_calls` records each provider/model result and `usage_totals` sums usage by provider and model. No estimate is substituted when the provider omits usage. To disable telemetry:
 
@@ -68,7 +72,7 @@ The telemetry path can be changed with HUMANIZER_TELEMETRY_PATH. HUMANIZER_PROJE
 ## Troubleshooting
 
 - ProviderExecutionError: check the provider status page, credentials, model availability and the server output.
-- OpenCode is shown as available when its executable is on PATH; the admin does not run an authentication test.
+- A configured key is not a live authentication check. Use `python scripts/check_legs.py` to test connectivity and generation independently.
 - A 422 response means the generated text failed a hard framework validator. The rejected text and issue codes are shown for inspection; it is not marked as valid.
 - A 502 response means the configured provider chain could not produce a response.
 - If the UI cannot load static files, reinstall the package so admin_static package data is included.

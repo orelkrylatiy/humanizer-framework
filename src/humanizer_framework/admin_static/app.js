@@ -194,7 +194,7 @@ async function loadSystem() {
       return '<div class="provider-row"><div class="provider-name">' + (index + 1) + ". " + escapeHtml(provider.name) + "</div>" +
         '<div class="provider-model">' + escapeHtml(provider.model || "Модель задается провайдером") + "</div>" +
         '<span class="provider-state ' + (ready ? "ready" : "missing") + '">' + (ready ? "Настроен" : unknown ? "Настроен отдельно" : "Не готов") + "</span>" +
-        '<div class="provider-detail">' + escapeHtml(provider.detail || "") + "</div></div>";
+        '<div class="provider-detail">' + escapeHtml(provider.detail || "") + (provider.timeout_seconds == null ? "" : " · HTTP · таймаут " + escapeHtml(provider.timeout_seconds + " с")) + "</div></div>";
     }).join("") || '<div class="table-empty">Цепочка провайдеров не обнаружена.</div>';
   } catch (error) { $("#system-summary").innerHTML = '<div class="notice">' + escapeHtml(error.message) + "</div>"; }
 }
@@ -219,7 +219,9 @@ async function loadActivity() {
       "<td>" + escapeHtml(item.project || "—") + "</td>" +
       "<td>" + escapeHtml(item.message_type || "—") + "</td>" +
       "<td>" + escapeHtml(item.channel || "—") + "</td>" +
-      "<td>" + escapeHtml(item.provider || "—") + (item.model ? "<br><small>" + escapeHtml(item.model) + "</small>" : "") + "</td>" +
+      "<td>" + escapeHtml(item.provider || "—") + (item.model ? "<br><small>" + escapeHtml(item.model) + "</small>" : "") +
+      ((item.provider_attempt_details || []).map((leg) => "<br><small>" + escapeHtml(leg.provider + " · " + leg.elapsed_ms + " мс · " + (leg.status === "success" ? "OK" : "FAIL")) + "</small>").join("")) +
+      ((item.provider_errors || []).map((error) => "<br><small>" + escapeHtml(error) + "</small>").join("")) + "</td>" +
       "<td>" + ((item.usage_totals || []).map((usage) => {
         const hasTokens = ["total_tokens", "input_tokens", "output_tokens", "prompt_tokens", "completion_tokens"]
           .some((key) => typeof usage[key] === "number");

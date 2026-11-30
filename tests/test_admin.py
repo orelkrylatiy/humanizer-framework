@@ -166,3 +166,25 @@ def test_api_responses_have_security_headers(monkeypatch):
     assert response.headers["x-frame-options"] == "DENY"
     assert response.headers["x-content-type-options"] == "nosniff"
     assert response.headers["cache-control"] == "no-store"
+
+
+def test_status_reports_all_independent_http_legs_without_secrets(monkeypatch):
+    monkeypatch.setenv("HUMANIZER_ENV_FILE", "/nonexistent/humanizer-test.env")
+    for leg in ("DEEPSEEK", "ZAI", "OPENAI", "KIMI"):
+        monkeypatch.setenv(f"HUMANIZER_{leg}_ENABLED", "1")
+        monkeypatch.delenv(f"{leg}_API_KEY", raising=False)
+    monkeypatch.delenv("ANTHROPIC_AUTH_TOKEN", raising=False)
+    monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
+    monkeypatch.setenv("KIMI_API_KEY", "secret-kimi")
+    response = _client(monkeypatch).get("/api/status")
+    assert response.status_code == 200
+    data = response.json()
+    assert [item["name"] for item in data["provider_chain"]] == [
+        "deepseek-http",
+        "zai-http",
+        "openai-http",
+        "kimi-http",
+    ]
+    assert [item["ready"] for item in data["provider_chain"]] == [False, False, False, True]
+    assert all(item["transport"] == "http" for item in data["provider_chain"])
+    assert "secret-kimi" not in response.text

@@ -136,12 +136,14 @@ class CommunicationResult(str):
         rewritten: bool,
         provider: str | None = None,
         prompt_version: str = "v0.1",
+        model: str | None = None,
     ) -> CommunicationResult:
         value = super().__new__(cls, text)
         value.plan = plan
         value.issues = issues
         value.rewritten = rewritten
         value.provider = provider
+        value.model = model
         value.prompt_version = prompt_version
         return value
 

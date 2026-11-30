@@ -5,7 +5,7 @@ import hmac
 import importlib.metadata
 import json
 import os
-import shutil
+import re
 import sys
 import time
 from collections import Counter
@@ -224,6 +224,7 @@ def _read_activity(limit: int) -> dict[str, Any]:
         "usage_totals",
         "provider_error_count",
         "provider_errors",
+        "provider_attempt_details",
         "issues",
         "error_type",
         "error",
@@ -255,7 +256,25 @@ def _read_activity(limit: int) -> dict[str, Any]:
             item["issues"] = [str(value)[:80] for value in item["issues"][:20]]
         if isinstance(item.get("provider_errors"), list):
             item["provider_errors"] = [
-                str(value)[:180] for value in item["provider_errors"][:10]
+                value
+                for value in item["provider_errors"][:10]
+                if isinstance(value, str)
+                and re.fullmatch(r"[A-Za-z0-9_.-]{1,80} \([A-Za-z0-9_]{1,80}\)", value)
+            ]
+        if isinstance(item.get("provider_attempt_details"), list):
+            item["provider_attempt_details"] = [
+                {
+                    "provider": entry["provider"],
+                    "model": str(entry.get("model") or "")[:120],
+                    "elapsed_ms": entry["elapsed_ms"],
+                    "status": entry["status"],
+                }
+                for entry in item["provider_attempt_details"][:40]
+                if isinstance(entry, dict)
+                and isinstance(entry.get("provider"), str)
+                and re.fullmatch(r"[A-Za-z0-9_.-]{1,80}", entry["provider"])
+                and isinstance(entry.get("elapsed_ms"), int)
+                and entry.get("status") in ("success", "error")
             ]
         items.append(item)
     items.reverse()
@@ -265,48 +284,36 @@ def _read_activity(limit: int) -> dict[str, Any]:
 def _provider_status() -> dict[str, Any]:
     load_env()
     key_state = {
+        "deepseek": bool(os.environ.get("DEEPSEEK_API_KEY")),
         "zai": any(
             os.environ.get(name)
             for name in ("ZAI_API_KEY", "ANTHROPIC_AUTH_TOKEN", "ANTHROPIC_API_KEY")
         ),
         "openai": bool(os.environ.get("OPENAI_API_KEY")),
-        "opencode_cli": shutil.which("opencode") is not None,
+        "kimi": bool(os.environ.get("KIMI_API_KEY")),
     }
     try:
         provider = default_provider()
-        providers = getattr(provider, "providers", [provider])
         chain = []
-        for item in providers:
-            name = getattr(item, "name", type(item).__name__)
-            model = getattr(item, "model", None)
-            if name == "zai-http":
-                ready = key_state["zai"]
-                detail = "Ключ найден" if ready else "Не найден API-ключ Z.AI"
-            elif name == "opencode-cli" and str(model or "").startswith("openai-api/"):
-                ready = key_state["opencode_cli"] and key_state["openai"]
-                detail = (
-                    "OpenCode CLI и OPENAI_API_KEY найдены"
-                    if ready
-                    else "Нужны OpenCode CLI и OPENAI_API_KEY"
-                )
-            elif name == "opencode-cli":
-                ready = key_state["opencode_cli"]
-                detail = (
-                    "CLI найден; авторизация отдельно не проверялась"
-                    if ready
-                    else "OpenCode CLI не найден в PATH"
-                )
-            elif "openai" in str(name).lower():
-                ready = key_state["openai"]
-                detail = "OPENAI_API_KEY найден" if ready else "OPENAI_API_KEY не задан"
-            else:
-                ready = None
-                detail = "Провайдер доступен через конфигурацию"
+        for item in provider.providers:
+            name = item.name
+            model = item.model
+            key_names = item.api_key_env
+            if isinstance(key_names, str):
+                key_names = (key_names,)
+            ready = any(os.environ.get(key) for key in key_names)
+            detail = (
+                "Ключ найден; доступность API не проверялась"
+                if ready
+                else "Нужен ключ: " + " / ".join(key_names)
+            )
             chain.append(
                 {
-                    "name": str(name),
-                    "model": str(model) if model else None,
+                    "name": name,
+                    "model": model,
                     "ready": ready,
+                    "transport": "http",
+                    "timeout_seconds": item.timeout_seconds,
                     "detail": detail,
                 }
             )
@@ -460,7 +467,7 @@ def create_app() -> FastAPI:
             "text": result.text,
             "valid": result.valid,
             "provider": result.provider,
-            "model": provider_info.get("model"),
+            "model": getattr(result, "model", provider_info.get("model")),
             "rewritten": result.rewritten,
             "issues": [_issue_payload(issue) for issue in result.issues],
             "plan": _plan_payload(result.plan),

@@ -79,11 +79,11 @@ def provider_snapshot(provider: Any) -> dict[str, Any]:
     )
     model = (
         snapshot.get("model")
-        or getattr(provider, "last_model", None)
-        or getattr(actual, "model", None)
+        if snapshot
+        else getattr(provider, "last_model", None) or getattr(actual, "model", None)
     )
     usage = snapshot.get("usage")
-    if usage is None:
+    if usage is None and not snapshot:
         usage = getattr(provider, "last_usage", None) or getattr(actual, "last_usage", None)
     errors = snapshot.get("provider_error_count")
     if errors is None:
@@ -101,7 +101,7 @@ def provider_snapshot(provider: Any) -> dict[str, Any]:
     if errors:
         result["provider_error_count"] = int(errors)
     failures = snapshot.get("provider_errors")
-    if failures is None:
+    if failures is None and not snapshot:
         failures = getattr(provider, "last_errors", None)
     if isinstance(failures, (list, tuple)):
         safe_failures = []
@@ -110,6 +110,28 @@ def provider_snapshot(provider: Any) -> dict[str, Any]:
                 safe_failures.append(f"{match.group(1)} ({match.group(2)})")
         if safe_failures:
             result["provider_errors"] = safe_failures
+    details = snapshot.get("provider_attempt_details")
+    if isinstance(details, list):
+        result["provider_attempt_details"] = [
+            {
+                "provider": str(item["provider"])[:80],
+                "model": str(item.get("model") or "")[:120],
+                "elapsed_ms": item["elapsed_ms"],
+                "status": item["status"],
+                **(
+                    {"error": item["error"]}
+                    if isinstance(item.get("error"), str)
+                    and _SAFE_PROVIDER_FAILURE.fullmatch(item["error"])
+                    else {}
+                ),
+            }
+            for item in details[:20]
+            if isinstance(item, dict)
+            and isinstance(item.get("provider"), str)
+            and re.fullmatch(r"[A-Za-z0-9_.-]{1,80}", item["provider"])
+            and isinstance(item.get("elapsed_ms"), int)
+            and item.get("status") in {"success", "error"}
+        ]
     return result
 
 
@@ -127,6 +149,8 @@ def write_generation_event(
     issues: list[Any] | None = None,
     error: BaseException | None = None,
     usage_calls: list[dict[str, Any]] | None = None,
+    accepted_snapshot: dict[str, Any] | None = None,
+    provider_calls: list[dict[str, Any]] | None = None,
 ) -> None:
     path = telemetry_path()
     if path is None:
@@ -143,8 +167,26 @@ def write_generation_event(
         "repair_attempted": repair_attempted,
         "rewritten": rewritten,
         **_request_fields(request),
-        **provider_snapshot(provider),
+        **(accepted_snapshot if accepted_snapshot is not None else provider_snapshot(provider)),
     }
+    if provider_calls:
+        details = [
+            item
+            for call in provider_calls
+            for item in call.get("provider_attempt_details", [])
+        ]
+        if details:
+            event["provider_attempt_details"] = details[:40]
+        failures = [
+            failure
+            for call in provider_calls
+            for failure in call.get("provider_errors", [])
+        ]
+        count = sum(call.get("provider_error_count", 0) for call in provider_calls)
+        if count:
+            event["provider_error_count"] = count
+        if failures:
+            event["provider_errors"] = failures[:10]
     if issues is not None:
         event["issues"] = [getattr(issue, "code", "unknown") for issue in issues]
     if usage_calls:

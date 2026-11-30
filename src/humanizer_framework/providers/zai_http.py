@@ -3,11 +3,12 @@ from __future__ import annotations
 import json
 import os
 import urllib.error
+import urllib.error
 import urllib.request
 from dataclasses import dataclass, field
 
 from ..env import load_env
-from ..errors import ProviderExecutionError
+from ..errors import HTTPProviderError, ProviderExecutionError
 
 _DEFAULT_KEY_ENV_VARS = ("ZAI_API_KEY", "ANTHROPIC_AUTH_TOKEN", "ANTHROPIC_API_KEY")
 
@@ -57,6 +58,7 @@ class ZaiAnthropicProvider:
         temperature: float = 0.4,
         max_tokens: int = 300,
     ) -> str:
+        self.last_usage = None
         key = self._resolve_key()
         system = "\n\n".join(m["content"] for m in messages if m["role"] == "system")
         rest = [m for m in messages if m["role"] != "system"]
@@ -80,12 +82,16 @@ class ZaiAnthropicProvider:
             data = self._post(
                 self.base_url.rstrip("/") + "/v1/messages", payload, headers, self.timeout_seconds
             )
+        except urllib.error.HTTPError as exc:
+            raise HTTPProviderError(self.name, exc.code) from exc
         except ProviderExecutionError:
             raise
         except Exception as exc:
             raise ProviderExecutionError(f"zai-http request failed ({type(exc).__name__})") from exc
         usage = data.get("usage")
         self.last_usage = dict(usage) if isinstance(usage, dict) else None
+        if data.get("stop_reason") not in {None, "end_turn", "stop_sequence"}:
+            raise ProviderExecutionError("zai-http returned an incomplete response")
         text = "".join(
             block.get("text", "")
             for block in data.get("content", [])

@@ -62,34 +62,54 @@ def test_write_respects_message_type_and_facts_flow():
     assert "химия" in joined and "Начнём?" in joined
 
 
-def test_default_provider_chain_order():
+def test_default_provider_chain_order(monkeypatch):
+    monkeypatch.setenv("HUMANIZER_ENV_FILE", "/nonexistent/humanizer-test.env")
+    for leg in ("DEEPSEEK", "ZAI", "OPENAI", "KIMI"):
+        monkeypatch.setenv(f"HUMANIZER_{leg}_ENABLED", "1")
     chain = default_provider()
     assert isinstance(chain, HarnessProvider)
-    legs = [(type(p).__name__, getattr(p, "model", None)) for p in chain.providers]
-    # GLM-first chain (решение Макса 28.10.2026): Z.AI first, OpenCode fallback.
-    assert legs == [
-        ("ZaiAnthropicProvider", "glm-5.3-flash"),
-        ("OpenCodeCLIProvider", "openai/gpt-6-luna"),
-        ("OpenCodeCLIProvider", "openai-api/gpt-4.1-mini"),
+    assert [(p.name, p.model, p.timeout_seconds) for p in chain.providers] == [
+        ("deepseek-http", "deepseek-flash", 15),
+        ("zai-http", "glm-5.3-flash", 25),
+        ("openai-http", "gpt-4.1-mini", 20),
+        ("kimi-http", "kimi-k3", 45),
     ]
 
 
-def test_default_provider_opencode_model_override(monkeypatch):
-    monkeypatch.setenv("HUMANIZER_OPENCODE_MODEL", "openai/gpt-6-mini")
-    chain = default_provider()
-    assert chain.providers[1].model == "openai/gpt-6-mini"
+def test_default_provider_loads_config_before_building_chain(monkeypatch, tmp_path):
+    env_file = tmp_path / ".env"
+    env_file.write_text(
+        "HUMANIZER_DEEPSEEK_ENABLED=0\n"
+        "HUMANIZER_ZAI_ENABLED=0\n"
+        "HUMANIZER_OPENAI_ENABLED=1\n"
+        "HUMANIZER_OPENAI_TIMEOUT=12\n"
+        "HUMANIZER_KIMI_ENABLED=0\n",
+        encoding="utf-8",
+    )
+    monkeypatch.setenv("HUMANIZER_ENV_FILE", str(env_file))
+    for key in (
+        "HUMANIZER_DEEPSEEK_ENABLED",
+        "HUMANIZER_ZAI_ENABLED",
+        "HUMANIZER_OPENAI_ENABLED",
+        "HUMANIZER_OPENAI_TIMEOUT",
+        "HUMANIZER_KIMI_ENABLED",
+    ):
+        monkeypatch.delenv(key, raising=False)
+    try:
+        chain = default_provider()
+        assert [(p.name, p.timeout_seconds) for p in chain.providers] == [("openai-http", 12)]
+    finally:
+        # load_env writes to os.environ; restore keys initially absent too.
+        import os
 
-
-def test_default_provider_opencode_proxy_toggle(monkeypatch):
-    monkeypatch.delenv("HUMANIZER_OPENCODE_PROXY", raising=False)
-    chain = default_provider()
-    assert chain.providers[1].strip_proxy_environment is True
-    assert chain.providers[2].strip_proxy_environment is True
-
-    monkeypatch.setenv("HUMANIZER_OPENCODE_PROXY", "keep")
-    chain = default_provider()
-    assert chain.providers[1].strip_proxy_environment is False
-    assert chain.providers[2].strip_proxy_environment is False
+        for key in (
+            "HUMANIZER_DEEPSEEK_ENABLED",
+            "HUMANIZER_ZAI_ENABLED",
+            "HUMANIZER_OPENAI_ENABLED",
+            "HUMANIZER_OPENAI_TIMEOUT",
+            "HUMANIZER_KIMI_ENABLED",
+        ):
+            os.environ.pop(key, None)
 
 
 def test_claude_cli_command_build():

@@ -61,27 +61,31 @@ Provider failure after retries raises `ProviderExecutionError`.
 ```mermaid
 flowchart LR
     REQUEST["Framework provider call"]
-    ZAI["ZaiAnthropicProvider<br/>GLM via Z.AI"]
-    OPENCODE["OpenCodeCLIProvider<br/>HUMANIZER_OPENCODE_MODEL"]
-    OPENAI["OpenAI API provider<br/>HUMANIZER_OPENAI_API_MODEL"]
-    SUCCESS["First successful text"]
+    DS["DeepSeek Flash / HTTP"]
+    ZAI["GLM / Z.AI HTTP"]
+    OPENAI["OpenAI API / HTTP"]
+    KIMI["Kimi K3 / HTTP"]
+    SUCCESS["First complete text"]
     ERROR["All providers unavailable<br/>ProviderExecutionError"]
 
-    REQUEST --> ZAI
+    REQUEST --> DS
+    DS -->|success| SUCCESS
+    DS -->|failure| ZAI
     ZAI -->|success| SUCCESS
-    ZAI -->|failure| OPENCODE
-    OPENCODE -->|success| SUCCESS
-    OPENCODE -->|failure| OPENAI
+    ZAI -->|failure| OPENAI
     OPENAI -->|success| SUCCESS
-    OPENAI -->|failure| ERROR
+    OPENAI -->|failure| KIMI
+    KIMI -->|success| SUCCESS
+    KIMI -->|failure| ERROR
 ```
 
-The ordered chain above is from
-`src/humanizer_framework/providers/default_chain.py`. A consumer can pass
-another `Provider` to `CommunicationFramework(provider=...)`.
-Neither diagram gives browser, account, database, order-selection or
-paid-delivery responsibility to this framework. Those belong to the caller.
-
+The default chain in `providers/default_chain.py` uses separate HTTP
+endpoints and credentials, with default per-leg timeouts of 15, 25, 20
+and 45 seconds. These are socket timeouts, not a global deadline.
+The framework still owns normalization and validation; a provider can
+be overridden through `CommunicationFramework(provider=...)`.
+Legacy CLI adapters remain optional and are not required by the default
+chain.
 
 ## Axes
 
@@ -171,7 +175,7 @@ The provider protocol contains one operation that receives provider-ready messag
 
 This keeps the communication core independent of SDK churn.
 
-LiteLLM remains optional for direct SDK calls. Agent-backed generation uses isolated OpenCode processes for OpenAI, Z.AI/GLM and other configured API providers.
+LiteLLM remains optional for direct SDK calls. The default chain uses direct HTTP; explicitly selected legacy agent-backed adapters may use isolated OpenCode processes.
 
 CLI generation is a single isolated turn in an empty temporary directory. It must not continue an ambient user session or inherit access to the caller's repository. Persistent agent sessions are a different lifecycle abstraction and do not implement the text-provider contract.
 

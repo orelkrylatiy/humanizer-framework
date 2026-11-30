@@ -70,7 +70,9 @@ provider = HarnessProvider.opencode_first(
 framework = CommunicationFramework(provider)
 ```
 
-The default harness uses OpenCode only. For parallel use of multiple API keys,
+The example above is an explicit legacy CLI override. The default harness
+uses independent direct HTTP legs (DeepSeek, Z.AI, OpenAI, Kimi) and does
+not require OpenCode. For parallel use of multiple API keys with a CLI,
 pass multiple environment-variable mappings through `credentials`. For several
 models or providers, use `HarnessProvider.opencode_pool()`. Both pools rotate
 the starting OpenCode process per request and isolate injected credential
@@ -117,7 +119,6 @@ Run this import smoke test before enabling live outreach. A wrong path raises
 `HumanizerError` on the Profi side; its fast-path marks the order `failed`
 and does not send a placeholder message.
 
-The example OpenCode model above matches the current fallback in
-`providers/default_chain.py` but is **not a universally available model
-identifier**. Override it to a model supported by the active OpenCode
-account; the default chain can also use Z.AI or direct OpenAI API.
+The example OpenCode model above is a legacy override, not a default
+fallback or a universally available model identifier. The default chain
+is configured through .env.example.

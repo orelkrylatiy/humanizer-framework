@@ -59,6 +59,7 @@ class CommunicationFramework:
         rewritten = False
         self._last_provider_attempts = 0
         self._call_state.usage_calls = []
+        self._call_state.provider_calls = []
         if self.provider is None:
             raise RuntimeError(
                 "generate() requires a provider. Use prepare() for prompt-only mode."
@@ -70,6 +71,7 @@ class CommunicationFramework:
                 raw = self._call_provider(package.messages, max_tokens=400)
             finally:
                 attempts += self._last_provider_attempts
+            accepted_snapshot = provider_snapshot(self.provider)
             text = normalize_output(raw, package.constraints, request.language)
             issues = validate_output(text, request, package.plan, package.constraints)
 
@@ -110,18 +112,20 @@ class CommunicationFramework:
                     # Никакая сумма мягких замечаний не перевесит один hard.
                     if _issue_score(candidate_issues) < _issue_score(issues):
                         text, issues, rewritten = candidate, candidate_issues, True
+                        accepted_snapshot = provider_snapshot(self.provider)
 
             hard_issues = [issue for issue in issues if issue.hard]
             if hard_issues:
                 raise GenerationValidationError(hard_issues, last_text=text)
 
-            snapshot = provider_snapshot(self.provider)
+            snapshot = accepted_snapshot
             result = CommunicationResult(
                 text=text,
                 plan=package.plan,
                 issues=issues,
                 rewritten=rewritten,
                 provider=snapshot["provider"],
+                model=snapshot.get("model"),
             )
             write_generation_event(
                 request,
@@ -135,6 +139,8 @@ class CommunicationFramework:
                 rewritten=rewritten,
                 issues=issues,
                 usage_calls=self._call_state.usage_calls,
+                accepted_snapshot=accepted_snapshot,
+                provider_calls=self._call_state.provider_calls,
             )
             return result
         except Exception as exc:
@@ -149,6 +155,7 @@ class CommunicationFramework:
                 repair_attempted=repair_attempted,
                 error=exc,
                 usage_calls=self._call_state.usage_calls,
+                provider_calls=self._call_state.provider_calls,
             )
             raise
 
@@ -172,9 +179,12 @@ class CommunicationFramework:
                     temperature=temperature,
                     max_tokens=max_tokens,
                 )
-                self._call_state.usage_calls.append(provider_snapshot(self.provider))
+                snapshot = provider_snapshot(self.provider)
+                self._call_state.usage_calls.append(snapshot)
+                self._call_state.provider_calls.append(snapshot)
                 return output
             except Exception as exc:
+                self._call_state.provider_calls.append(provider_snapshot(self.provider))
                 last_error = exc
                 if attempt + 1 < self.provider_attempts and self.retry_delay_seconds:
                     time.sleep(self.retry_delay_seconds)
