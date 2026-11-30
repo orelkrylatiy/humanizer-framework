@@ -44,10 +44,10 @@ hh, Telegram и собственные каналы. Язык по умолча�
 
 | Приоритет | Модель | Ключ | Таймаут |
 | --- | --- | --- | --- |
-| 1 | DeepSeek Flash | DEEPSEEK_API_KEY | 15 с |
-| 2 | GLM-5.3-Flash | ZAI_API_KEY | 25 с |
-| 3 | GPT-4.1-mini | OPENAI_API_KEY | 20 с |
-| 4 | Kimi K3 | KIMI_API_KEY | 45 с |
+| 1. | DeepSeek Flash | DEEPSEEK_API_KEY | 15 с |
+| 2. | GLM-5.3-Flash | ZAI_API_KEY | 25 с |
+| 3. | GPT-4.1-mini | OPENAI_API_KEY | 20 с |
+| 4. | Kimi K3 | KIMI_API_KEY | 45 с |
 
 Для DeepSeek thinking выключен; Kimi K3 использует reasoning_effort=low
 и достаточный бюджет токенов без неподдерживаемой температуры.
