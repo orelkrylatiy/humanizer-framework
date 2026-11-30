@@ -132,3 +132,75 @@ def test_extra_payload_cannot_replace_framework_messages():
         OpenAICompatibleHTTPProvider(
             "test", "test", "https://example.test", "TEST_KEY", extra_payload={"messages": []}
         )
+
+
+def test_kimi_settings_are_independent_of_model_name(monkeypatch):
+    monkeypatch.setenv("HUMANIZER_KIMI_MODEL", "custom-model")
+    monkeypatch.setenv("HUMANIZER_KIMI_REASONING_EFFORT", "high")
+    monkeypatch.setenv("HUMANIZER_KIMI_THINKING", "omit")
+    monkeypatch.setenv("HUMANIZER_KIMI_TEMPERATURE", "omit")
+    monkeypatch.setenv("HUMANIZER_KIMI_MAX_TOKENS", "8192")
+    monkeypatch.setenv("HUMANIZER_KIMI_TIMEOUT", "90")
+    provider = _chain(monkeypatch).providers[-1]
+    with patch("urllib.request.urlopen", return_value=Response()) as urlopen:
+        provider.generate([], max_tokens=400)
+    payload = json.loads(urlopen.call_args.args[0].data)
+    assert payload == {
+        "model": "custom-model",
+        "messages": [],
+        "reasoning_effort": "high",
+        "max_tokens": 8192,
+    }
+    assert urlopen.call_args.kwargs["timeout"] == 90
+
+
+def test_http_options_can_be_omitted_or_overridden(monkeypatch):
+    monkeypatch.setenv("HUMANIZER_DEEPSEEK_THINKING", "omit")
+    monkeypatch.setenv("HUMANIZER_DEEPSEEK_TEMPERATURE", "0.5")
+    monkeypatch.setenv("HUMANIZER_DEEPSEEK_MAX_TOKENS_FLOOR", "1000")
+    monkeypatch.setenv("HUMANIZER_KIMI_REASONING_EFFORT", "omit")
+    monkeypatch.setenv("HUMANIZER_KIMI_TEMPERATURE", "request")
+    monkeypatch.setenv("HUMANIZER_KIMI_MAX_TOKENS_FLOOR", "0")
+    chain = _chain(monkeypatch)
+    with patch("urllib.request.urlopen", return_value=Response()) as urlopen:
+        chain.providers[0].generate([], temperature=0.2, max_tokens=400)
+        payload = json.loads(urlopen.call_args.args[0].data)
+        assert "thinking" not in payload
+        assert payload["temperature"] == 0.5
+        assert payload["max_tokens"] == 1000
+        chain.providers[-1].generate([], temperature=0.2, max_tokens=400)
+        payload = json.loads(urlopen.call_args.args[0].data)
+        assert "reasoning_effort" not in payload
+        assert payload["temperature"] == 0.2
+        assert payload["max_tokens"] == 400
+
+
+def test_zai_options_are_configurable(monkeypatch):
+    monkeypatch.setenv("HUMANIZER_ZAI_THINKING", "disabled")
+    monkeypatch.setenv("HUMANIZER_ZAI_TEMPERATURE", "omit")
+    monkeypatch.setenv("HUMANIZER_ZAI_MAX_TOKENS", "2048")
+    provider = _chain(monkeypatch).providers[1]
+    response = {"content": [{"type": "text", "text": "Да"}], "stop_reason": "end_turn"}
+    with patch.object(type(provider), "_post", return_value=response) as post:
+        assert provider.generate([]) == "Да"
+    payload = post.call_args.args[1]
+    assert payload["thinking"] == {"type": "disabled"}
+    assert "temperature" not in payload
+    assert payload["max_tokens"] == 2048
+
+
+@pytest.mark.parametrize(
+    ("key", "value"),
+    [
+        ("HUMANIZER_KIMI_REASONING_EFFORT", "invalid"),
+        ("HUMANIZER_KIMI_THINKING", "invalid"),
+        ("HUMANIZER_KIMI_TEMPERATURE", "nan"),
+        ("HUMANIZER_KIMI_MAX_TOKENS", "0"),
+        ("HUMANIZER_KIMI_MAX_TOKENS_FLOOR", "-1"),
+        ("HUMANIZER_KIMI_TIMEOUT", "0"),
+    ],
+)
+def test_invalid_config_is_rejected(monkeypatch, key, value):
+    monkeypatch.setenv(key, value)
+    with pytest.raises(ValueError, match=key):
+        _chain(monkeypatch)

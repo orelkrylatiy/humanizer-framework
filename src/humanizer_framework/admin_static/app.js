@@ -191,10 +191,12 @@ async function loadSystem() {
     $("#provider-list").innerHTML = (data.provider_chain || []).map((provider, index) => {
       const ready = provider.ready === true;
       const unknown = provider.ready === null;
+      const settings = provider.generation_settings;
+      const settingsText = settings ? " · thinking: " + settings.thinking + " · reasoning: " + settings.reasoning_effort + " · temperature: " + settings.temperature + " · max_tokens: " + (settings.max_tokens ?? ("request, floor " + settings.max_tokens_floor)) : "";
       return '<div class="provider-row"><div class="provider-name">' + (index + 1) + ". " + escapeHtml(provider.name) + "</div>" +
         '<div class="provider-model">' + escapeHtml(provider.model || "Модель задается провайдером") + "</div>" +
         '<span class="provider-state ' + (ready ? "ready" : "missing") + '">' + (ready ? "Настроен" : unknown ? "Настроен отдельно" : "Не готов") + "</span>" +
-        '<div class="provider-detail">' + escapeHtml(provider.detail || "") + (provider.timeout_seconds == null ? "" : " · HTTP · таймаут " + escapeHtml(provider.timeout_seconds + " с")) + "</div></div>";
+        '<div class="provider-detail">' + escapeHtml(provider.detail || "") + (provider.timeout_seconds == null ? "" : " · HTTP · таймаут " + escapeHtml(provider.timeout_seconds + " с")) + escapeHtml(settingsText) + "</div></div>";
     }).join("") || '<div class="table-empty">Цепочка провайдеров не обнаружена.</div>';
   } catch (error) { $("#system-summary").innerHTML = '<div class="notice">' + escapeHtml(error.message) + "</div>"; }
 }

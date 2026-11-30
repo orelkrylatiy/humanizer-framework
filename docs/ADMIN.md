@@ -17,12 +17,14 @@ The admin uses the same default provider chain as CommunicationFramework():
 1. DeepSeek Flash via HTTP, DEEPSEEK_API_KEY, 15 seconds;
 2. Z.AI / GLM via HTTP, ZAI_API_KEY (or the legacy key aliases), 25 seconds;
 3. OpenAI API via HTTP, OPENAI_API_KEY, 20 seconds;
-4. Kimi K3 via HTTP, KIMI_API_KEY, 45 seconds.
+4. Kimi K3.1 Pro via HTTP, KIMI_API_KEY, 45 seconds.
 
-Each leg has its own enable flag, model, base URL and timeout in
-.env.example. No OpenCode installation or subscription is required.
+Each leg has its own enable flag, model, base URL, timeout and generation
+settings in .env.example. Thinking, temperature and token budgets are
+configurable; OpenAI-compatible legs also expose reasoning_effort.
+No OpenCode installation or subscription is required.
 
-Set credentials in the environment or in the .env file used by Humanizer Framework. The UI reports the active HTTP legs, their timeouts and whether a credential is present; it never returns its value or claims live API availability.
+Set credentials in the environment or in the .env file used by Humanizer Framework. The UI reports the active HTTP legs, their generation settings, timeouts and whether a credential is present; it never returns its value or claims live API availability.
 
 ## Run
 

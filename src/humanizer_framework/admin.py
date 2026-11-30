@@ -307,6 +307,11 @@ def _provider_status() -> dict[str, Any]:
                 if ready
                 else "Нужен ключ: " + " / ".join(key_names)
             )
+            payload = getattr(item, "extra_payload", {})
+            thinking = payload.get("thinking", {}).get("type") or getattr(item, "thinking", None)
+            temperature = payload.get("temperature", getattr(item, "temperature_override", None))
+            if temperature is None:
+                temperature = "request" if item.send_temperature else "omit"
             chain.append(
                 {
                     "name": name,
@@ -314,6 +319,13 @@ def _provider_status() -> dict[str, Any]:
                     "ready": ready,
                     "transport": "http",
                     "timeout_seconds": item.timeout_seconds,
+                    "generation_settings": {
+                        "thinking": thinking or "omit",
+                        "reasoning_effort": payload.get("reasoning_effort", "omit"),
+                        "temperature": temperature,
+                        "max_tokens_floor": item.max_tokens_floor,
+                        "max_tokens": item.max_tokens_override,
+                    },
                     "detail": detail,
                 }
             )

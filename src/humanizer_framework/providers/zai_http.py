@@ -29,6 +29,10 @@ class ZaiAnthropicProvider:
     timeout_seconds: int = 120
     max_tokens_floor: int = 16000
     name: str = "zai-http"
+    thinking: str | None = "enabled"
+    send_temperature: bool = True
+    temperature_override: float | None = None
+    max_tokens_override: int | None = None
     last_usage: dict | None = field(init=False, default=None)
 
     def _resolve_key(self) -> str:
@@ -65,13 +69,19 @@ class ZaiAnthropicProvider:
         payload = {
             "model": self.model,
             "system": system,
-            "max_tokens": max(self.max_tokens_floor, max_tokens),
-            "temperature": temperature,
+            "max_tokens": (
+                self.max_tokens_override
+                if self.max_tokens_override is not None
+                else max(self.max_tokens_floor, max_tokens)
+            ),
             "messages": [{"role": "user", "content": user}],
-            # Current GLM models may reject thinking=disabled. Keep the
-            # provider's default usable without per-project overrides.
-            "thinking": {"type": "enabled"},
         }
+        if self.send_temperature:
+            payload["temperature"] = (
+                self.temperature_override if self.temperature_override is not None else temperature
+            )
+        if self.thinking is not None:
+            payload["thinking"] = {"type": self.thinking}
         headers = {
             "Content-Type": "application/json",
             "anthropic-version": "2023-06-01",

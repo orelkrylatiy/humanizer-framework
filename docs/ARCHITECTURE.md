@@ -64,7 +64,7 @@ flowchart LR
     DS["DeepSeek Flash / HTTP"]
     ZAI["GLM / Z.AI HTTP"]
     OPENAI["OpenAI API / HTTP"]
-    KIMI["Kimi K3 / HTTP"]
+    KIMI["Kimi K3.1 Pro / HTTP"]
     SUCCESS["First complete text"]
     ERROR["All providers unavailable<br/>ProviderExecutionError"]
 

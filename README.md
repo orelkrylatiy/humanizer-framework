@@ -47,10 +47,37 @@ hh, Telegram и собственные каналы. Язык по умолча�
 | 1. | DeepSeek Flash | DEEPSEEK_API_KEY | 15 с |
 | 2. | GLM-5.3-Flash | ZAI_API_KEY | 25 с |
 | 3. | GPT-4.1-mini | OPENAI_API_KEY | 20 с |
-| 4. | Kimi K3 | KIMI_API_KEY | 45 с |
+| 4. | Kimi K3.1 Pro | KIMI_API_KEY | 45 с |
 
-Для DeepSeek thinking выключен; Kimi K3 использует reasoning_effort=low
-и достаточный бюджет токенов без неподдерживаемой температуры.
+По умолчанию для DeepSeek thinking выключен, для Z.AI включен, для
+Kimi K3.1 Pro задан reasoning_effort=low и температура не передается.
+Все настройки генерации переопределяются отдельно для каждой ноги
+через переменные из .env.example, без ветвления по названию модели.
+
+Пример настроек Kimi:
+
+```dotenv
+HUMANIZER_KIMI_MODEL=kimi-k3.1-pro
+HUMANIZER_KIMI_REASONING_EFFORT=low
+HUMANIZER_KIMI_THINKING=omit
+HUMANIZER_KIMI_TEMPERATURE=omit
+HUMANIZER_KIMI_MAX_TOKENS_FLOOR=16000
+HUMANIZER_KIMI_MAX_TOKENS=
+HUMANIZER_KIMI_TIMEOUT=45
+```
+
+- THINKING: enabled, disabled или omit (поле не передается).
+- REASONING_EFFORT: уровень, поддерживаемый конкретным API, или omit.
+  Доступно для OpenAI-совместимых ног, но не для Z.AI Anthropic.
+- TEMPERATURE: request (значение из вызова), omit или число от 0 до 2.
+- MAX_TOKENS_FLOOR: минимальный бюджет, 0 сохраняет бюджет вызывающего кода.
+- MAX_TOKENS: точный бюджет, если задан; пустое значение использует
+  бюджет вызывающего кода с учетом FLOOR.
+
+Значения должны поддерживаться выбранной моделью. Переменные окружения
+имеют приоритет над .env. При смене модели или параметров в существующем
+.env обновите старые значения вручную и перезапустите процессы.
+
 Z.AI также принимает старые переменные ANTHROPIC_AUTH_TOKEN и
 ANTHROPIC_API_KEY, если ZAI_API_KEY не задан. Настройки моделей, URL,
 таймаутов и флагов включения перечислены в .env.example и загружаются

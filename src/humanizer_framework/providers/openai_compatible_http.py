@@ -22,6 +22,7 @@ class OpenAICompatibleHTTPProvider:
     timeout_seconds: int = 120
     send_temperature: bool = True
     max_tokens_floor: int = 0
+    max_tokens_override: int | None = None
     last_usage: dict | None = field(init=False, default=None)
 
     def __post_init__(self) -> None:
@@ -44,7 +45,11 @@ class OpenAICompatibleHTTPProvider:
         payload = {
             "model": self.model,
             "messages": messages,
-            "max_tokens": max(self.max_tokens_floor, max_tokens),
+            "max_tokens": (
+                self.max_tokens_override
+                if self.max_tokens_override is not None
+                else max(self.max_tokens_floor, max_tokens)
+            ),
             **self.extra_payload,
         }
         if self.send_temperature:

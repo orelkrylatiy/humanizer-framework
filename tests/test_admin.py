@@ -176,6 +176,8 @@ def test_status_reports_all_independent_http_legs_without_secrets(monkeypatch):
     monkeypatch.delenv("ANTHROPIC_AUTH_TOKEN", raising=False)
     monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
     monkeypatch.setenv("KIMI_API_KEY", "secret-kimi")
+    monkeypatch.setenv("HUMANIZER_KIMI_REASONING_EFFORT", "high")
+    monkeypatch.setenv("HUMANIZER_KIMI_MAX_TOKENS", "8192")
     response = _client(monkeypatch).get("/api/status")
     assert response.status_code == 200
     data = response.json()
@@ -187,4 +189,11 @@ def test_status_reports_all_independent_http_legs_without_secrets(monkeypatch):
     ]
     assert [item["ready"] for item in data["provider_chain"]] == [False, False, False, True]
     assert all(item["transport"] == "http" for item in data["provider_chain"])
+    assert data["provider_chain"][-1]["generation_settings"] == {
+        "thinking": "omit",
+        "reasoning_effort": "high",
+        "temperature": "omit",
+        "max_tokens_floor": 16000,
+        "max_tokens": 8192,
+    }
     assert "secret-kimi" not in response.text

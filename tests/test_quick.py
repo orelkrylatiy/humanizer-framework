@@ -72,7 +72,7 @@ def test_default_provider_chain_order(monkeypatch):
         ("deepseek-http", "deepseek-flash", 15),
         ("zai-http", "glm-5.3-flash", 25),
         ("openai-http", "gpt-4.1-mini", 20),
-        ("kimi-http", "kimi-k3", 45),
+        ("kimi-http", "kimi-k3.1-pro", 45),
     ]
 
 
