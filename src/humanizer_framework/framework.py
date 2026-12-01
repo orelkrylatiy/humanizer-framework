@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import threading
 import time
+from dataclasses import replace
 
 from .errors import GenerationValidationError, ProviderExecutionError
 from .models import CommunicationRequest, CommunicationResult, PromptPackage, ValidationIssue
@@ -47,6 +48,8 @@ class CommunicationFramework:
 
     def prepare(self, request: CommunicationRequest) -> PromptPackage:
         current_plan = plan(request)
+        if request.ask_question_override is not None:
+            current_plan = replace(current_plan, ask_question=request.ask_question_override)
         constraints = default_constraints(request, current_plan)
         return build_prompt(request, current_plan, constraints, self.policies)
 

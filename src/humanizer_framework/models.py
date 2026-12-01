@@ -89,6 +89,11 @@ class CommunicationRequest:
     business_rules: list[str] = field(default_factory=list)
     voice: VoiceProfile | None = None
     constraints: StyleConstraints | None = None
+    ask_question_override: bool | None = None
+
+    def __post_init__(self) -> None:
+        if self.ask_question_override is not None and type(self.ask_question_override) is not bool:
+            raise ValueError("ask_question_override must be a bool or None")
 
 
 @dataclass(slots=True)

@@ -1,5 +1,7 @@
 from humanizer_framework import Message, MessageType, tutoring_request
 from humanizer_framework.planner import plan
+from humanizer_framework.framework import CommunicationFramework
+from humanizer_framework.models import CommunicationRequest
 
 
 def test_short_disclosure_is_acknowledged_without_cta():
@@ -14,6 +16,17 @@ def test_short_disclosure_is_acknowledged_without_cta():
     assert result.allow_cta is False
     assert result.ask_question is False
     assert result.max_chars == 180
+
+
+def test_business_question_override_is_used_by_prompt_and_validator_plan():
+    request = CommunicationRequest(
+        channel="avito", domain="tutoring", message_type="chat_reply",
+        language="sk", conversation=[Message("user", "Chcem sa učiť." )],
+        ask_question_override=True,
+    )
+    prepared = CommunicationFramework(provider=None).prepare(request)
+    assert prepared.plan.ask_question is True
+    assert '"ask_question": true' in prepared.messages[1]["content"]
 
 
 def test_question_is_answered_without_forced_next_step():
