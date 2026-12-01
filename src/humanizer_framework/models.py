@@ -63,6 +63,11 @@ class VoiceProfile:
     prefer: list[str] = field(default_factory=list)
     avoid: list[str] = field(default_factory=list)
     examples: list[str] = field(default_factory=list)
+    typo_probability: float = 0.0
+
+    def __post_init__(self) -> None:
+        if not 0.0 <= self.typo_probability <= 1.0:
+            raise ValueError("typo_probability must be between 0 and 1")
 
 
 @dataclass(slots=True)

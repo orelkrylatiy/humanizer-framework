@@ -20,8 +20,11 @@ def test_short_disclosure_is_acknowledged_without_cta():
 
 def test_business_question_override_is_used_by_prompt_and_validator_plan():
     request = CommunicationRequest(
-        channel="avito", domain="tutoring", message_type="chat_reply",
-        language="sk", conversation=[Message("user", "Chcem sa učiť." )],
+        channel="avito",
+        domain="tutoring",
+        message_type="chat_reply",
+        language="sk",
+        conversation=[Message("user", "Chcem sa učiť.")],
         ask_question_override=True,
     )
     prepared = CommunicationFramework(provider=None).prepare(request)

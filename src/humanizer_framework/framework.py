@@ -12,6 +12,7 @@ from .prompting import build_prompt
 from .providers import default_provider
 from .providers.base import Provider
 from .telemetry import now_utc, provider_snapshot, write_generation_event
+from .typing_noise import inject_russian_typo
 from .validators import normalize_output, validate_output
 
 
@@ -120,6 +121,20 @@ class CommunicationFramework:
             hard_issues = [issue for issue in issues if issue.hard]
             if hard_issues:
                 raise GenerationValidationError(hard_issues, last_text=text)
+
+            typo_probability = (
+                request.voice.typo_probability
+                if request.voice and request.language.lower().startswith("ru")
+                else 0.0
+            )
+            if typo_probability:
+                candidate = inject_russian_typo(text, probability=typo_probability)
+                if candidate != text:
+                    candidate_issues = validate_output(
+                        candidate, request, package.plan, package.constraints
+                    )
+                    if not any(issue.hard for issue in candidate_issues):
+                        text, issues = candidate, candidate_issues
 
             snapshot = accepted_snapshot
             result = CommunicationResult(

@@ -31,5 +31,10 @@ assert claude["skills"] == ["./"]
 assert "skills" not in cursor
 assert market["plugins"][0]["source"] == "./"
 assert pi["pi"]["skills"] == ["./"]
-assert list(ROOT.rglob("SKILL.md")) == [ROOT / "SKILL.md"]
+project_skills = [
+    path
+    for path in ROOT.rglob("SKILL.md")
+    if not {".git", ".venv", "build", "dist"}.intersection(path.relative_to(ROOT).parts)
+]
+assert project_skills == [ROOT / "SKILL.md"]
 print("Humanizer skill v" + version.group(1) + ": 26 правил, манифесты проверены")

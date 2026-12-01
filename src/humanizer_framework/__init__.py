@@ -25,6 +25,7 @@ from .providers import (
     zai_api_provider,
 )
 from .quick import write
+from .typing_noise import inject_russian_typo
 
 __all__ = [
     "write",
@@ -40,6 +41,7 @@ __all__ = [
     "PromptPackage",
     "StyleConstraints",
     "VoiceProfile",
+    "inject_russian_typo",
     "PolicyRegistry",
     "tutoring_request",
     "job_search_request",

@@ -31,7 +31,9 @@ def test_provider_history_limits_can_include_fifty_recent_messages(monkeypatch):
     monkeypatch.setenv("HUMANIZER_MAX_HISTORY_CHARS", "24000")
     history = [Message("user", f"message {i}: " + ("x" * 100)) for i in range(70)]
     request = tutoring_request(
-        channel="avito", message_type="chat_reply", profile="slovak",
+        channel="avito",
+        message_type="chat_reply",
+        profile="slovak",
         conversation=history,
     )
 
