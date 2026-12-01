@@ -79,6 +79,26 @@ def test_voice_profile_can_disable_global_typo_probability(monkeypatch) -> None:
     assert result == text
 
 
+def test_global_typing_noise_does_not_change_slovak_messages(monkeypatch) -> None:
+    text = (
+        "Rozumiem, ďakujem za podrobnosti. Môžeme prejsť vaše očakávania a navrhnúť postup "
+        "podľa toho, čo je teraz najdôležitejšie. Ktorá časť je pre vás momentálne najnáročnejšia?"
+    )
+    monkeypatch.setenv("HUMANIZER_TYPING_TYPO_PROBABILITY", "1")
+    request = job_search_request(
+        channel="hh",
+        message_type=MessageType.CHAT_REPLY,
+        profile="system-analyst",
+        conversation=[],
+        language="sk",
+    )
+    request.ask_question_override = True
+
+    result = CommunicationFramework(MockProvider([text])).generate(request)
+
+    assert result == text
+
+
 def test_invalid_global_typo_probability_is_rejected(monkeypatch) -> None:
     monkeypatch.setenv("HUMANIZER_TYPING_TYPO_PROBABILITY", "1.5")
     with pytest.raises(ValueError, match="HUMANIZER_TYPING_TYPO_PROBABILITY"):
