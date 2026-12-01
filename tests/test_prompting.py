@@ -1,5 +1,6 @@
 from humanizer_framework import Message, MessageType, VoiceProfile, tutoring_request
 from humanizer_framework.framework import CommunicationFramework
+from humanizer_framework.prompting import _trim_history
 
 
 def test_prepare_uses_only_limited_voice_examples_and_history():
@@ -23,6 +24,23 @@ def test_prepare_uses_only_limited_voice_examples_and_history():
     assert "example 3" not in joined
     assert "message 19" in joined
     assert "message 0" not in joined
+
+
+def test_provider_history_limits_can_include_fifty_recent_messages(monkeypatch):
+    monkeypatch.setenv("HUMANIZER_MAX_HISTORY_MESSAGES", "50")
+    monkeypatch.setenv("HUMANIZER_MAX_HISTORY_CHARS", "24000")
+    history = [Message("user", f"message {i}: " + ("x" * 100)) for i in range(70)]
+    request = tutoring_request(
+        channel="avito", message_type="chat_reply", profile="slovak",
+        conversation=history,
+    )
+
+    trimmed = _trim_history(request)
+    assert len(trimmed) == 50
+    assert "message 20:" in trimmed[0]["content"]
+    assert "message 19:" not in " ".join(item["content"] for item in trimmed)
+    assert "message 69:" in trimmed[-1]["content"]
+    assert sum(len(item["content"]) for item in trimmed) <= 24000
 
 
 def test_non_provider_roles_are_normalized_before_model_call():

@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import os
 import re
 
 from .models import CommunicationRequest, Plan, PromptPackage, StyleConstraints
@@ -31,7 +32,19 @@ def _clip_text(value: str, limit: int) -> str:
 
 
 def _trim_history(request: CommunicationRequest) -> list[dict[str, str]]:
-    items = request.conversation[-_MAX_HISTORY_MESSAGES:]
+    def limit(name: str, default: int, maximum: int) -> int:
+        value = os.environ.get(name)
+        if value is None:
+            return default
+        try:
+            parsed = int(value)
+        except ValueError:
+            return default
+        return min(maximum, max(1, parsed))
+
+    message_limit = limit("HUMANIZER_MAX_HISTORY_MESSAGES", _MAX_HISTORY_MESSAGES, 50)
+    char_limit = limit("HUMANIZER_MAX_HISTORY_CHARS", _MAX_HISTORY_CHARS, 50000)
+    items = request.conversation[-message_limit:]
     out = [
         {
             "role": _provider_role(m.role),
@@ -42,7 +55,7 @@ def _trim_history(request: CommunicationRequest) -> list[dict[str, str]]:
     total = 0
     kept: list[dict[str, str]] = []
     for item in reversed(out):
-        remaining = _MAX_HISTORY_CHARS - total
+        remaining = char_limit - total
         if remaining <= 0:
             break
         content = _clip_text(item["content"], remaining)

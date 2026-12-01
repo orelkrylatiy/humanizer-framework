@@ -64,6 +64,7 @@ def test_write_respects_message_type_and_facts_flow():
 
 def test_default_provider_chain_order(monkeypatch):
     monkeypatch.setenv("HUMANIZER_ENV_FILE", "/nonexistent/humanizer-test.env")
+    monkeypatch.delenv("HUMANIZER_KIMI_MODEL", raising=False)
     for leg in ("DEEPSEEK", "ZAI", "OPENAI", "KIMI"):
         monkeypatch.setenv(f"HUMANIZER_{leg}_ENABLED", "1")
     chain = default_provider()
