@@ -127,6 +127,11 @@ class PolicyRegistry:
     languages: dict[str, str] = field(
         default_factory=lambda: {
             "ru": "Пиши на русском языке, живо и естественно.",
+            "sk": (
+                "Píš výhradne po slovensky, prirodzene a stručne. Nepoužívaj ruštinu, "
+                "češtinu ani angličtinu. Zachovaj fakty, zdvorilo oslovuj zákazníka "
+                "a pokračuj jedným vhodným ďalším krokom."
+            ),
             "en": "Пиши на английском языке. Сохраняй факты и тон оригинала.",
             "es": "Пиши на испанском языке. Сохраняй факты и тон оригинала.",
             "zh": "Пиши на китайском языке. Сохраняй факты и тон оригинала.",
