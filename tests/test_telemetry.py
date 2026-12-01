@@ -101,3 +101,33 @@ def test_telemetry_never_logs_provider_error_or_exception_secrets(monkeypatch, t
     ]
     assert data["schema_version"] == 4
     assert data["usage"] == {"total_tokens": 10}
+
+
+def test_telemetry_records_safe_validation_issue_codes(monkeypatch, tmp_path):
+    from humanizer_framework.errors import GenerationValidationError
+    from humanizer_framework.models import ValidationIssue
+
+    path = tmp_path / "validation.jsonl"
+    monkeypatch.setenv("HUMANIZER_TELEMETRY_PATH", str(path))
+    request = CommunicationRequest(channel="profi", domain="tutoring", message_type="outreach")
+    error = GenerationValidationError(
+        [ValidationIssue("too_long", "private generated text", hard=True)],
+        last_text="private generated text",
+    )
+
+    write_generation_event(
+        request,
+        started_at=datetime.now(UTC),
+        status="error",
+        provider=type("Provider", (), {"name": "test"})(),
+        elapsed_ms=1,
+        calls=2,
+        attempts=2,
+        repair_attempted=True,
+        error=error,
+    )
+
+    raw = path.read_text(encoding="utf-8")
+    event = json.loads(raw)
+    assert event["validation_issue_codes"] == ["too_long"]
+    assert "private generated text" not in raw

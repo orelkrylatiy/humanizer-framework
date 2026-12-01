@@ -254,6 +254,19 @@ def write_generation_event(
         # Текст исключения принципиально не сохраняем: некоторые SDK
         # включают в него URL с ключами и содержимое запроса.
         event["error"] = "details_redacted"
+        # Коды валидатора безопасны и позволяют отличить сетевой сбой
+        # модели от результата, который модель вернула, но который нельзя отправить.
+        issues = getattr(error, "issues", ())
+        codes = sorted(
+            {
+                str(issue.code)
+                for issue in issues
+                if isinstance(getattr(issue, "code", None), str)
+                and re.fullmatch(r"[a-z][a-z0-9_]{0,79}", issue.code)
+            }
+        )
+        if codes:
+            event["validation_issue_codes"] = codes[:20]
     try:
         payload = json.dumps(event, ensure_ascii=False, separators=(",", ":"), default=str)
         with _WRITE_LOCK:
