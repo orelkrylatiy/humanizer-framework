@@ -4,7 +4,7 @@ import pytest
 
 from humanizer_framework import CommunicationFramework, MessageType, MockProvider, VoiceProfile
 from humanizer_framework.presets import job_search_request
-from humanizer_framework.typing_noise import inject_russian_typo
+from humanizer_framework.typing_noise import configured_typo_probability, inject_russian_typo
 
 
 def test_russian_typo_uses_keyboard_like_edit_and_preserves_contacts() -> None:
@@ -37,22 +37,49 @@ def test_russian_typo_rejects_invalid_probability(probability: float) -> None:
         )
 
 
-def test_framework_applies_typo_noise_only_when_voice_opts_in() -> None:
+def test_framework_applies_global_typo_probability(monkeypatch) -> None:
     text = (
         "Добрый день! Меня зовут Илья Аграпитов, я системный аналитик. "
         "В Т-Инвестициях прорабатывал требования и интеграции для торговой платформы. "
         "Буду рад обсудить задачи на собеседовании."
     )
+    monkeypatch.setenv("HUMANIZER_TYPING_TYPO_PROBABILITY", "1")
     request = job_search_request(
         channel="hh",
         message_type=MessageType.APPLICATION,
         profile="system-analyst",
         conversation=[],
         context={"source_context": "Опыт системного анализа торговой платформы."},
-        voice=VoiceProfile(typo_probability=1.0),
     )
 
     result = CommunicationFramework(MockProvider([text])).generate(request)
 
     assert result != text
     assert "Добрый день!" in result
+
+
+def test_voice_profile_can_disable_global_typo_probability(monkeypatch) -> None:
+    text = (
+        "Добрый день! Меня зовут Илья Аграпитов, я системный аналитик. "
+        "В Т-Инвестициях прорабатывал требования и интеграции для торговой платформы. "
+        "Буду рад обсудить задачи на собеседовании."
+    )
+    monkeypatch.setenv("HUMANIZER_TYPING_TYPO_PROBABILITY", "1")
+    request = job_search_request(
+        channel="hh",
+        message_type=MessageType.APPLICATION,
+        profile="system-analyst",
+        conversation=[],
+        context={"source_context": "Опыт системного анализа торговой платформы."},
+        voice=VoiceProfile(typo_probability=0.0),
+    )
+
+    result = CommunicationFramework(MockProvider([text])).generate(request)
+
+    assert result == text
+
+
+def test_invalid_global_typo_probability_is_rejected(monkeypatch) -> None:
+    monkeypatch.setenv("HUMANIZER_TYPING_TYPO_PROBABILITY", "1.5")
+    with pytest.raises(ValueError, match="HUMANIZER_TYPING_TYPO_PROBABILITY"):
+        configured_typo_probability()

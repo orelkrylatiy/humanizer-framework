@@ -12,7 +12,7 @@ from .prompting import build_prompt
 from .providers import default_provider
 from .providers.base import Provider
 from .telemetry import now_utc, provider_snapshot, write_generation_event
-from .typing_noise import inject_russian_typo
+from .typing_noise import configured_typo_probability, inject_russian_typo
 from .validators import normalize_output, validate_output
 
 
@@ -69,6 +69,14 @@ class CommunicationFramework:
                 "generate() requires a provider. Use prepare() for prompt-only mode."
             )
         try:
+            typo_probability = 0.0
+            if request.language.lower().startswith("ru"):
+                voice_probability = request.voice.typo_probability if request.voice else None
+                typo_probability = (
+                    voice_probability
+                    if voice_probability is not None
+                    else configured_typo_probability()
+                )
             package = self.prepare(request)
             calls += 1
             try:
@@ -122,11 +130,6 @@ class CommunicationFramework:
             if hard_issues:
                 raise GenerationValidationError(hard_issues, last_text=text)
 
-            typo_probability = (
-                request.voice.typo_probability
-                if request.voice and request.language.lower().startswith("ru")
-                else 0.0
-            )
             if typo_probability:
                 candidate = inject_russian_typo(text, probability=typo_probability)
                 if candidate != text:

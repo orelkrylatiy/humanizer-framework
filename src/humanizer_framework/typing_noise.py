@@ -7,6 +7,7 @@ contact details are left alone.
 
 from __future__ import annotations
 
+import os
 import random
 import re
 from collections.abc import Sequence
@@ -54,6 +55,21 @@ def _keyboard_neighbors() -> dict[str, tuple[str, ...]]:
 
 
 _NEIGHBORS = _keyboard_neighbors()
+
+
+def configured_typo_probability() -> float:
+    """Read the framework-wide default, with a conservative bounded value."""
+    from .env import load_env
+
+    load_env()
+    raw = os.environ.get("HUMANIZER_TYPING_TYPO_PROBABILITY", "0.1")
+    try:
+        probability = float(raw)
+    except ValueError as exc:
+        raise ValueError("HUMANIZER_TYPING_TYPO_PROBABILITY must be between 0 and 1") from exc
+    if not 0.0 <= probability <= 1.0:
+        raise ValueError("HUMANIZER_TYPING_TYPO_PROBABILITY must be between 0 and 1")
+    return probability
 
 
 def _protected_spans(text: str) -> list[tuple[int, int]]:
